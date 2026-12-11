@@ -924,14 +924,16 @@ final class Optml_Manager {
 	/**
 	 * Start the output buffer that holds the page HTML.
 	 *
-	 * By default close_buffer() and close_final_buffer() process the page outside
-	 * of PHP's display-handler context once our buffer is on top, so callbacks
-	 * hooked into our filters can use output buffering themselves instead of
-	 * hitting the uncatchable "Cannot use output buffering in output buffering
-	 * display handlers" fatal. No buffer is opened at shutdown, so code that opens
-	 * a buffer early and reads it back with ob_get_clean() at shutdown (FacetWP,
-	 * Groovy Menu) keeps working. The attached handler processes the page only
-	 * when our buffer is flushed before either of them could capture it.
+	 * By default the page is processed at shutdown outside of PHP's
+	 * display-handler context, so callbacks hooked into our filters can use
+	 * output buffering themselves instead of hitting the uncatchable "Cannot use
+	 * output buffering in output buffering display handlers" fatal. close_buffer()
+	 * processes it when our buffer is on top. Otherwise the buffers above ours are
+	 * left to their owners, and capture_before_core_flush() processes it right
+	 * before core's wp_ob_end_flush_all(). No buffer is opened at shutdown, so code
+	 * that opens a buffer early and reads it back with ob_get_clean() at shutdown
+	 * (FacetWP, Groovy Menu) keeps working. The attached handler processes the
+	 * page only when our buffer is flushed before any of these could capture it.
 	 *
 	 * When the optml_capture_at_shutdown filter returns true, close_buffer()
 	 * also flushes the buffers stacked above ours, captures the page and re-arms
@@ -976,7 +978,7 @@ final class Optml_Manager {
 	 * Output-buffer handler attached to our buffer.
 	 *
 	 * By default the page is processed here only when our buffer is flushed
-	 * before close_buffer() or close_final_buffer() could capture it. An exception
+	 * before the shutdown capture could reach it. An exception
 	 * thrown by the replacement never breaks the page: the content is returned untouched.
 	 *
 	 * With the optml_capture_at_shutdown opt-in the handler runs only when the
@@ -1019,23 +1021,13 @@ final class Optml_Manager {
 		}
 
 		if ( ! $this->captures_at_shutdown() ) {
-			if ( ! $this->capture_and_process_buffer( false ) && ob_get_length() ) {
-				ob_end_flush();
+			if ( ! $this->capture_and_process_buffer( false ) ) {
+				$this->schedule_capture_before_core_flush();
 			}
 			return;
 		}
 
-		/*
-		 * Flush the buffers other plugins stacked on top of ours so their
-		 * handlers still transform the page before we process it, preserving
-		 * the same order as a full top-down flush at request shutdown.
-		 */
-		while ( ob_get_level() > self::$ob_level ) {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a non-flushable buffer must not raise a notice; we stop on failure.
-			if ( ! @ob_end_flush() ) {
-				break;
-			}
-		}
+		$this->flush_buffers_above_ours();
 
 		if ( ! $this->capture_and_process_buffer() ) {
 			do_action( 'optml_log', 'Optimole buffer was closed earlier by third-party code.' );
@@ -1051,7 +1043,58 @@ final class Optml_Manager {
 	}
 
 	/**
-	 * Close our buffer at the very end of shutdown: the re-armed one, or by default the page buffer if close_buffer() could not reach it.
+	 * Flush the buffers other plugins stacked on top of ours.
+	 *
+	 * Their handlers still transform the page before we process it, in the
+	 * same order as a full top-down flush at request shutdown.
+	 *
+	 * @return void
+	 */
+	private function flush_buffers_above_ours() {
+		while ( ob_get_level() > self::$ob_level ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a non-flushable buffer must not raise a notice; we stop on failure.
+			if ( ! @ob_end_flush() ) {
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Run capture_before_core_flush() right before core's wp_ob_end_flush_all().
+	 *
+	 * Buffers stacked above ours stay open through the earlier shutdown
+	 * priorities, where their owners may read them back with ob_get_clean().
+	 * Core's flush would then close ours through the display handler.
+	 *
+	 * @return void
+	 */
+	private function schedule_capture_before_core_flush() {
+		$priority = has_action( 'shutdown', 'wp_ob_end_flush_all' );
+		if ( $priority === false ) {
+			return;
+		}
+		// Re-adding core's callback after ours puts ours first at that priority.
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', $priority );
+		add_action( 'shutdown', [ $this, 'capture_before_core_flush' ], $priority );
+		add_action( 'shutdown', 'wp_ob_end_flush_all', $priority );
+	}
+
+	/**
+	 * Flush the buffers still stacked above our page buffer and process it outside the display handler.
+	 *
+	 * @return void
+	 */
+	public function capture_before_core_flush() {
+		$statuses = ob_get_status( true );
+		if ( self::$ob_level === 0 || ( $statuses[ self::$ob_level - 1 ]['name'] ?? '' ) !== self::OB_HANDLER_NAME ) {
+			return;
+		}
+		$this->flush_buffers_above_ours();
+		$this->capture_and_process_buffer( false );
+	}
+
+	/**
+	 * Close our buffer at the very end of shutdown: the re-armed one, or by default the page buffer if nothing earlier reached it.
 	 *
 	 * @return void
 	 */

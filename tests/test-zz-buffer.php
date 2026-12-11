@@ -437,8 +437,32 @@ class Test_Buffer extends WP_UnitTestCase {
 	}
 
 	/**
-	 * By default a buffer stacked above ours at shutdown is not captured by us;
-	 * the page is processed outside the display handler once ours is on top again.
+	 * Run the default-mode shutdown sequence after close_buffer(): the
+	 * callbacks at core's flush priority, then close_final_buffer().
+	 *
+	 * Core's wp_ob_end_flush_all() would also close PHPUnit's buffers, so it is
+	 * stood in for by a flush down to the test's own outer buffer.
+	 *
+	 * @param Optml_Manager $manager The manager under test.
+	 */
+	private function run_core_flush_priority( $manager ) {
+		$priority = has_action( 'shutdown', 'wp_ob_end_flush_all' );
+		foreach ( $GLOBALS['wp_filter']['shutdown']->callbacks[ $priority ] as $callback ) {
+			if ( $callback['function'] === 'wp_ob_end_flush_all' ) {
+				while ( ob_get_level() > $this->base_level + 1 ) {
+					ob_end_flush();
+				}
+				continue;
+			}
+			call_user_func( $callback['function'] );
+		}
+		$manager->close_final_buffer();
+	}
+
+	/**
+	 * By default a buffer stacked above ours is left open at close_buffer(); the
+	 * page is processed outside the display handler right before core's
+	 * wp_ob_end_flush_all() would close our buffer through it.
 	 */
 	public function test_default_buffer_above_ours_processes_page_outside_handler_1163() {
 		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
@@ -454,7 +478,44 @@ class Test_Buffer extends WP_UnitTestCase {
 		ob_start(); // Third-party buffer opened after ours.
 		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		$manager->close_buffer();
-		$manager->close_final_buffer();
+
+		$this->assertSame( $this->base_level + 3, ob_get_level(), 'The third-party buffer is still open.' );
+		$this->assertSame( 'default output handler', ob_get_status()['name'] );
+
+		$this->run_core_flush_priority( $manager );
+		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
+
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+		$this->assertSame( $this->base_level, ob_get_level() );
+	}
+
+	/**
+	 * By default code that opened a buffer after ours and reads it back on
+	 * shutdown priority 0 gets its own content, and the page it echoes back
+	 * is still processed outside the display handler.
+	 */
+	public function test_default_foreign_buffer_above_can_be_read_back_1163() {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		$probe = function ( $html ) {
+			ob_start();
+			ob_end_clean();
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		ob_start(); // Third-party buffer opened after ours.
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+
+		// The third party reads its buffer back on shutdown priority 0.
+		$foreign = ob_get_clean();
+		$this->assertSame( self::IMG_TAGS, $foreign );
+		echo $foreign; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+		$this->run_core_flush_priority( $manager );
 		$out = ob_get_clean();
 		remove_filter( 'optml_url_pre_process', $probe );
 
