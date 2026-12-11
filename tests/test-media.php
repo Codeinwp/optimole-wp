@@ -1753,6 +1753,16 @@ class Test_Media extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '-scaled.'.$extension, $replaced_content );
 
 	}
+	public function test_replace_json_escaped_block_attribute_url_in_editor_content_1253() {
+		Optml_Attachment_Cache::reset();
+		$escaped_url            = addcslashes( Optml_Media_Offload::get_original_url( self::$sample_attachement ), '/' );
+		$content_before_replace = '<!-- wp:image {"id":' . self::$sample_attachement . ',"url":"' . $escaped_url . '"} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'process:' . self::$sample_attachement . '/id:', $replaced_content );
+	}
 	public function test_replacement_editor_with_external_images(){
 		Optml_Attachment_Cache::reset();
 		$original_url = "https://external.com/image.png" ;
