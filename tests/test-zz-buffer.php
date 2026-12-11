@@ -524,6 +524,65 @@ class Test_Buffer extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A warning earlier in the request still lets the shutdown capture process the page.
+	 */
+	public function test_default_mode_processes_page_after_a_warning() {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		$this->set_error_reader(
+			function () {
+				return [
+					'type'    => E_USER_WARNING,
+					'message' => 'earlier warning',
+					'file'    => __FILE__,
+					'line'    => __LINE__,
+				];
+			}
+		);
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+		$out = ob_get_clean();
+
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+	}
+
+	/**
+	 * By default a buffer flushed before shutdown, e.g. by spawn_cron() under
+	 * ALTERNATE_WP_CRON after SG Optimizer opened ours on init, is passed through
+	 * unprocessed: running our filters inside the display handler would make a
+	 * buffering callback an uncatchable fatal.
+	 */
+	public function test_default_early_flush_passes_content_through_1163() {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		$probed = 0;
+		$probe  = function ( $html ) use ( &$probed ) {
+			ob_start();
+			ob_end_clean();
+			$probed ++;
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		ob_start(); // spawn_cron() opens a buffer for its redirect body...
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		while ( ob_get_level() > $this->base_level + 1 ) { // ...and flushes all buffers, as wp_ob_end_flush_all() does.
+			ob_end_flush();
+		}
+		$manager->close_buffer();
+		$this->run_core_flush_priority( $manager );
+		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
+
+		$this->assertSame( 0, $probed );
+		$this->assertSame( self::IMG_TAGS, $out );
+		$this->assertSame( $this->base_level, ob_get_level() );
+	}
+
+	/**
 	 * By default an exception thrown during the replacement never breaks the page.
 	 */
 	public function test_default_exception_passes_content_through() {

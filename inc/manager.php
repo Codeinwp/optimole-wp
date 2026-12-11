@@ -934,8 +934,7 @@ final class Optml_Manager {
 	 * left to their owners, and capture_before_core_flush() processes it right
 	 * before core's wp_ob_end_flush_all(). No buffer is opened at shutdown, so code
 	 * that opens a buffer early and reads it back with ob_get_clean() at shutdown
-	 * (FacetWP, Groovy Menu) keeps working. The attached handler processes the
-	 * page only when our buffer is flushed before any of these could capture it.
+	 * (FacetWP, Groovy Menu) keeps working.
 	 *
 	 * When the optml_capture_at_shutdown filter returns true, close_buffer()
 	 * also flushes the buffers stacked above ours, captures the page and re-arms
@@ -979,37 +978,20 @@ final class Optml_Manager {
 	/**
 	 * Output-buffer handler attached to our buffer.
 	 *
-	 * By default the page is processed here only when our buffer is flushed
-	 * before the shutdown capture could reach it. An exception
-	 * thrown by the replacement never breaks the page: the content is returned untouched.
-	 *
-	 * With the optml_capture_at_shutdown opt-in the handler runs only when the
-	 * buffer is flushed outside of close_buffer(), and the content is passed
-	 * through unprocessed, because running the replacement filter graph inside a
-	 * display handler is what that mode exists to avoid.
+	 * It runs only when our buffer is flushed before the shutdown capture reaches
+	 * it, e.g. by core's wp_ob_end_flush_all() in spawn_cron() under
+	 * ALTERNATE_WP_CRON. The content is passed through unprocessed: inside a
+	 * display handler, any output buffering by a callback on our filters is an
+	 * uncatchable fatal.
 	 *
 	 * @param string $content The buffered content.
-	 * @param int    $phase   PHP's output-handler phase bitmask (unused; keeps replace_content()'s $partial parameter shielded from it).
 	 *
 	 * @return string The content to output.
 	 */
-	public function handle_buffer_fallback( $content, $phase = 0 ) {
-		if ( self::$ob_processed || $content === '' ) {
-			return $content;
+	public function handle_buffer_fallback( $content ) {
+		if ( ! self::$ob_processed && $content !== '' ) {
+			do_action( 'optml_log', 'Optimole buffer was flushed before the shutdown capture; content passed through unprocessed.' );
 		}
-		if ( self::request_had_fatal_error() ) {
-			return $content;
-		}
-		if ( ! $this->captures_at_shutdown() ) {
-			try {
-				return $this->replace_content( $content, self::is_ajax_request() );
-			} catch ( Throwable $t ) {
-				// Never break the page from inside a display handler.
-				do_action( 'optml_log', 'replace_content failed inside the output handler: ' . $t->getMessage() );
-				return $content;
-			}
-		}
-		do_action( 'optml_log', 'Optimole buffer was flushed outside close_buffer(); content passed through unprocessed.' );
 
 		return $content;
 	}
