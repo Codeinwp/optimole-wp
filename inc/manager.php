@@ -1044,17 +1044,25 @@ final class Optml_Manager {
 	}
 
 	/**
+	 * The shutdown priority core hooks wp_ob_end_flush_all() on.
+	 */
+	const CORE_FLUSH_PRIORITY = 1;
+
+	/**
 	 * Run capture_before_core_flush() right before core's wp_ob_end_flush_all().
 	 *
 	 * Buffers stacked above ours stay open through the earlier shutdown
 	 * priorities, where their owners may read them back with ob_get_clean().
-	 * Core's flush would then close ours through the display handler.
+	 * Core's flush would then close ours through the display handler. When
+	 * core's flush was removed, ours still runs at its default priority, ahead of
+	 * replacements hooked at the default priority and of PHP's final flush.
 	 *
 	 * @return void
 	 */
 	private function schedule_capture_before_core_flush() {
 		$priority = has_action( 'shutdown', 'wp_ob_end_flush_all' );
 		if ( $priority === false ) {
+			add_action( 'shutdown', [ $this, 'capture_before_core_flush' ], self::CORE_FLUSH_PRIORITY );
 			return;
 		}
 		// Re-adding core's callback after ours puts ours first at that priority.

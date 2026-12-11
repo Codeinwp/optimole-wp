@@ -491,6 +491,59 @@ class Test_Buffer extends WP_UnitTestCase {
 	}
 
 	/**
+	 * By default the page under a buffer stacked above ours is still processed
+	 * outside the display handler when core's wp_ob_end_flush_all() was removed,
+	 * or replaced by a flush-all callback at the default priority.
+	 *
+	 * @dataProvider removed_core_flush_cases
+	 *
+	 * @param bool $replaced Whether a flush-all callback replaces core's flush.
+	 */
+	public function test_default_processes_page_without_core_flush_1163( $replaced ) {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', Optml_Manager::CORE_FLUSH_PRIORITY );
+		$base_level   = $this->base_level;
+		$flush_to_end = function () use ( $base_level ) {
+			while ( ob_get_level() > $base_level + 1 ) {
+				ob_end_flush();
+			}
+		};
+		if ( $replaced ) {
+			add_action( 'shutdown', $flush_to_end );
+		}
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		ob_start(); // Third-party buffer kept above ours, e.g. Autoptimize.
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+
+		$priority = has_action( 'shutdown', [ $manager, 'capture_before_core_flush' ] );
+		$this->assertSame( Optml_Manager::CORE_FLUSH_PRIORITY, $priority );
+		if ( $replaced ) {
+			$this->assertLessThan( has_action( 'shutdown', $flush_to_end ), $priority );
+		}
+
+		$manager->capture_before_core_flush();
+		$flush_to_end(); // The replacement, or PHP's final flush.
+		$manager->close_final_buffer();
+		$out = ob_get_clean();
+
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+		$this->assertSame( $this->base_level, ob_get_level() );
+	}
+
+	/**
+	 * @return array<string, array{bool}>
+	 */
+	public function removed_core_flush_cases() {
+		return [
+			'core flush removed'  => [ false ],
+			'core flush replaced' => [ true ],
+		];
+	}
+
+	/**
 	 * By default code that opened a buffer after ours and reads it back on
 	 * shutdown priority 0 gets its own content, and the page it echoes back
 	 * is still processed outside the display handler.
