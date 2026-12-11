@@ -329,7 +329,7 @@ final class Optml_Lazyload_Replacer extends Optml_App_Replacer {
 			$low_url = $this->get_svg_for(
 				isset( $optml_args['width'] ) ? $optml_args['width'] : '100%',
 				isset( $optml_args['height'] ) ? $optml_args['height'] : '100%',
-				( $should_ignore_rescale ? null : $original_url )
+				( $should_ignore_rescale ? null : ( $is_slashed ? $this->strip_slashes( $original_url ) : $original_url ) )
 			);
 		}
 		$opt_format = '';
