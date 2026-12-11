@@ -270,6 +270,24 @@ class Test_Media extends WP_UnitTestCase {
 		unlink( $outside );
 	}
 
+	public function test_offload_while_disconnected_leaves_the_image_local_issue_1255(): void {
+		Optml_Media_Offload::instance()->rollback_and_update_images( [ self::$sample_attachement ] );
+		$filters     = new ReflectionProperty( Optml_App_Replacer::class, 'filters' );
+		$filters->setAccessible( true );
+		$initialized = $filters->getValue();
+		$filters->setValue( null, null );
+		( new Optml_Settings() )->update( 'service_data', [] );
+
+		try {
+			Optml_Media_Offload::instance()->upload_and_update_existing_images( [ self::$sample_attachement ] );
+		} finally {
+			$filters->setValue( null, $initialized );
+		}
+
+		$this->assertFalse( Optml_Media_Offload::is_uploaded_image( wp_get_attachment_metadata( self::$sample_attachement )['file'] ) );
+		$this->assertSame( 'true', get_post_meta( self::$sample_attachement, Optml_Media_Offload::META_KEYS['offload_error'], true ) );
+	}
+
 	public function test_offload_keeps_size_files_outside_uploads(): void {
 		Optml_Media_Offload::instance()->rollback_and_update_images( [ self::$sample_attachement ] );
 		$outside = self::outside_uploads_file( 'optml-outside-offload-size.jpg' );
