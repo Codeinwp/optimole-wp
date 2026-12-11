@@ -924,10 +924,12 @@ final class Optml_Manager {
 	/**
 	 * Start the output buffer that holds the page HTML.
 	 *
-	 * By default the page is processed at shutdown outside of PHP's
+	 * By default the page in this buffer is processed at shutdown outside of PHP's
 	 * display-handler context, so callbacks hooked into our filters can use
-	 * output buffering themselves instead of hitting the uncatchable "Cannot use
-	 * output buffering in output buffering display handlers" fatal. close_buffer()
+	 * output buffering while it is processed instead of hitting the uncatchable
+	 * "Cannot use output buffering in output buffering display handlers" fatal.
+	 * Cache compatibilities that hook replace_content() into another plugin's
+	 * output callback still run it inside that plugin's handler. close_buffer()
 	 * processes it when our buffer is on top. Otherwise the buffers above ours are
 	 * left to their owners, and capture_before_core_flush() processes it right
 	 * before core's wp_ob_end_flush_all(). No buffer is opened at shutdown, so code
