@@ -163,6 +163,34 @@ class Test_Replacer extends WP_UnitTestCase {
 
 	}
 
+	public function test_url_replacement_without_upload_resource_issue_1255() {
+		$upload_resource = new ReflectionProperty( Optml_Tag_Replacer::class, 'upload_resource' );
+		$upload_resource->setAccessible( true );
+		$initialized = $upload_resource->getValue( Optml_Tag_Replacer::instance() );
+		$upload_resource->setValue( Optml_Tag_Replacer::instance(), null );
+
+		$received = [];
+		remove_all_filters( 'optml_content_url' );
+		add_filter(
+			'optml_content_url',
+			function ( $url ) use ( &$received ) {
+				$received[] = $url;
+
+				return $url;
+			}
+		);
+
+		try {
+			$html = '<img src="/wp-content/uploads/sample.jpg"><script>var a = "\/wp-content\/uploads\/sample2.jpg";</script>';
+			$out  = Optml_Manager::instance()->do_url_replacement( $html, [ '/wp-content/uploads/sample.jpg', '\/wp-content\/uploads\/sample2.jpg' ] );
+		} finally {
+			$upload_resource->setValue( Optml_Tag_Replacer::instance(), $initialized );
+		}
+
+		$this->assertSame( $html, $out );
+		$this->assertSame( [ '/wp-content/uploads/sample.jpg', '\/wp-content\/uploads\/sample2.jpg' ], $received );
+	}
+
 	public function test_wc_json_replacement() {
 		$html = [
 			'image'  => "https://www.example.org/wp-content/uploads/2018/05/brands.png",
