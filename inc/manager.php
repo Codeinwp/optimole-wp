@@ -924,17 +924,18 @@ final class Optml_Manager {
 	/**
 	 * Start the output buffer that holds the page HTML.
 	 *
-	 * By default the page is processed by the attached handler when the buffer
-	 * is flushed, the way it worked up to 4.2.11. We never flush other buffers
-	 * and open no buffer at shutdown, so code that opens a buffer early and reads
-	 * it back with ob_get_clean() at shutdown (FacetWP, Groovy Menu) keeps working.
+	 * By default close_buffer() and close_final_buffer() process the page outside
+	 * of PHP's display-handler context once our buffer is on top, so callbacks
+	 * hooked into our filters can use output buffering themselves instead of
+	 * hitting the uncatchable "Cannot use output buffering in output buffering
+	 * display handlers" fatal. No buffer is opened at shutdown, so code that opens
+	 * a buffer early and reads it back with ob_get_clean() at shutdown (FacetWP,
+	 * Groovy Menu) keeps working. The attached handler processes the page only
+	 * when our buffer is flushed before either of them could capture it.
 	 *
 	 * When the optml_capture_at_shutdown filter returns true, close_buffer()
-	 * captures and processes the buffer at shutdown instead, outside of PHP's
-	 * display-handler context. Callbacks hooked into our filters can then use
-	 * output buffering themselves, and fatal errors raised during processing
-	 * keep their real message instead of being masked by "Cannot use output
-	 * buffering in output buffering display handlers".
+	 * also flushes the buffers stacked above ours, captures the page and re-arms
+	 * the buffer for late shutdown output.
 	 *
 	 * A named method is used instead of a closure so the buffer can be
 	 * identified as ours via ob_get_status()['name'].
@@ -959,9 +960,8 @@ final class Optml_Manager {
 	 */
 	private function captures_at_shutdown() {
 		/**
-		 * Filters whether the page is captured and processed at shutdown, outside
-		 * of PHP's display-handler context, instead of inside the output-buffer
-		 * handler.
+		 * Filters whether the page is captured at shutdown even when other buffers
+		 * are stacked above ours, flushing them first.
 		 *
 		 * Off by default: the shutdown capture flushes the buffers
 		 * stacked above ours and opens a new buffer afterwards, which breaks code
@@ -975,8 +975,9 @@ final class Optml_Manager {
 	/**
 	 * Output-buffer handler attached to our buffer.
 	 *
-	 * By default this is where the page is processed. An exception thrown by the
-	 * replacement never breaks the page: the content is returned untouched.
+	 * By default the page is processed here only when our buffer is flushed
+	 * before close_buffer() or close_final_buffer() could capture it. An exception
+	 * thrown by the replacement never breaks the page: the content is returned untouched.
 	 *
 	 * With the optml_capture_at_shutdown opt-in the handler runs only when the
 	 * buffer is flushed outside of close_buffer(), and the content is passed
@@ -1018,7 +1019,7 @@ final class Optml_Manager {
 		}
 
 		if ( ! $this->captures_at_shutdown() ) {
-			if ( ob_get_length() ) {
+			if ( ! $this->capture_and_process_buffer( false ) && ob_get_length() ) {
 				ob_end_flush();
 			}
 			return;
@@ -1050,12 +1051,12 @@ final class Optml_Manager {
 	}
 
 	/**
-	 * Close the re-armed buffer at the very end of shutdown.
+	 * Close our buffer at the very end of shutdown: the re-armed one, or by default the page buffer if close_buffer() could not reach it.
 	 *
 	 * @return void
 	 */
 	public function close_final_buffer() {
-		if ( ! self::$ob_started || ! $this->captures_at_shutdown() ) {
+		if ( ! self::$ob_started ) {
 			return;
 		}
 		$this->capture_and_process_buffer( false );
@@ -1098,11 +1099,11 @@ final class Optml_Manager {
 	 * buffer another plugin opened at the same level after ours was closed is
 	 * never captured or closed by us.
 	 *
-	 * @param bool $is_page Whether this is the page capture (true) or the late shutdown output (false).
+	 * @param bool $filter_page Whether to pass the HTML through optml_captured_page_html first: only for the page captured by the optml_capture_at_shutdown mode.
 	 *
 	 * @return bool Whether our buffer was found and consumed.
 	 */
-	private function capture_and_process_buffer( $is_page = true ) {
+	private function capture_and_process_buffer( $filter_page = true ) {
 		if ( self::$ob_level === 0 || ob_get_level() !== self::$ob_level ) {
 			return false;
 		}
@@ -1115,7 +1116,7 @@ final class Optml_Manager {
 		self::$ob_processed = true;
 		ob_end_clean();
 		if ( $html !== false && $html !== '' ) {
-			if ( $is_page ) {
+			if ( $filter_page ) {
 				/**
 				 * Filters the captured page HTML before Optimole processes it.
 				 *
@@ -1131,7 +1132,13 @@ final class Optml_Manager {
 				echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- full page HTML, passed through unprocessed.
 				return true;
 			}
-			echo $this->replace_content( $html, self::is_ajax_request() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- full page HTML, escaping would break the page.
+			try {
+				$html = $this->replace_content( $html, self::is_ajax_request() );
+			} catch ( Throwable $t ) {
+				// The buffer is already closed, so the page would be lost if the exception escaped.
+				do_action( 'optml_log', 'replace_content failed at shutdown: ' . $t->getMessage() );
+			}
+			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- full page HTML, escaping would break the page.
 		}
 		return true;
 	}

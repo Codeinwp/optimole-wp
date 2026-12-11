@@ -362,9 +362,9 @@ class Test_Buffer extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without the opt-in the page is processed inside the output handler, as up to 4.2.11.
+	 * Without the opt-in the page is processed at shutdown without opening a new buffer.
 	 */
-	public function test_default_processes_in_handler() {
+	public function test_default_opens_no_buffer_at_shutdown() {
 		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
 		$manager = Optml_Manager::instance();
 		ob_start();
@@ -407,6 +407,62 @@ class Test_Buffer extends WP_UnitTestCase {
 	}
 
 	/**
+	 * By default callbacks on our filters may use output buffering: the page is
+	 * processed outside the display handler, where a nested ob_start() would
+	 * terminate PHP with "Cannot use output buffering in output buffering display handlers".
+	 */
+	public function test_default_filter_callbacks_can_use_output_buffering_1163() {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		$probed = 0;
+		$probe  = function ( $html ) use ( &$probed ) {
+			ob_start();
+			echo 'probe';
+			ob_get_clean();
+			$probed ++;
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+		$manager->close_final_buffer();
+		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
+
+		$this->assertSame( 1, $probed );
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+		$this->assertSame( $this->base_level, ob_get_level() );
+	}
+
+	/**
+	 * By default a buffer stacked above ours at shutdown is not captured by us;
+	 * the page is processed outside the display handler once ours is on top again.
+	 */
+	public function test_default_buffer_above_ours_processes_page_outside_handler_1163() {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		$probe = function ( $html ) {
+			ob_start();
+			ob_end_clean();
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		ob_start(); // Third-party buffer opened after ours.
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+		$manager->close_final_buffer();
+		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
+
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+		$this->assertSame( $this->base_level, ob_get_level() );
+	}
+
+	/**
 	 * By default an exception thrown during the replacement never breaks the page.
 	 */
 	public function test_default_exception_passes_content_through() {
@@ -415,6 +471,8 @@ class Test_Buffer extends WP_UnitTestCase {
 			throw new RuntimeException( 'broken third-party callback' );
 		};
 		add_filter( 'optml_url_pre_process', $thrower );
+		// The bootstrap logger var_dumps into the page buffer.
+		remove_all_actions( 'optml_log' );
 		$manager = Optml_Manager::instance();
 		ob_start();
 		$manager->process_template_redirect_content();
