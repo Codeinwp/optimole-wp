@@ -493,23 +493,29 @@ class Test_Buffer extends WP_UnitTestCase {
 	/**
 	 * By default the page under a buffer stacked above ours is still processed
 	 * outside the display handler when core's wp_ob_end_flush_all() was removed,
-	 * or replaced by a flush-all callback at the default priority.
+	 * or replaced by a flush-all callback at any priority.
 	 *
 	 * @dataProvider removed_core_flush_cases
 	 *
-	 * @param bool $replaced Whether a flush-all callback replaces core's flush.
+	 * @param int|null $replacement_priority Shutdown priority of the flush-all replacing core's, null for none.
 	 */
-	public function test_default_processes_page_without_core_flush_1163( $replaced ) {
+	public function test_default_processes_page_without_core_flush_1163( ?int $replacement_priority ): void {
 		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
-		remove_action( 'shutdown', 'wp_ob_end_flush_all', Optml_Manager::CORE_FLUSH_PRIORITY );
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+		$probe = function ( string $html ): string {
+			ob_start();
+			ob_end_clean();
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
 		$base_level   = $this->base_level;
-		$flush_to_end = function () use ( $base_level ) {
+		$flush_to_end = function () use ( $base_level ): void {
 			while ( ob_get_level() > $base_level + 1 ) {
 				ob_end_flush();
 			}
 		};
-		if ( $replaced ) {
-			add_action( 'shutdown', $flush_to_end );
+		if ( $replacement_priority !== null ) {
+			add_action( 'shutdown', $flush_to_end, $replacement_priority );
 		}
 		$manager = Optml_Manager::instance();
 		ob_start();
@@ -518,28 +524,33 @@ class Test_Buffer extends WP_UnitTestCase {
 		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		$manager->close_buffer();
 
-		$priority = has_action( 'shutdown', [ $manager, 'capture_before_core_flush' ] );
-		$this->assertSame( Optml_Manager::CORE_FLUSH_PRIORITY, $priority );
-		if ( $replaced ) {
-			$this->assertLessThan( has_action( 'shutdown', $flush_to_end ), $priority );
+		// The later shutdown callbacks, in hook order.
+		$later = [ [ $manager, 'capture_before_core_flush' ], $flush_to_end ];
+		foreach ( $GLOBALS['wp_filter']['shutdown']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( in_array( $callback['function'], $later, true ) ) {
+					call_user_func( $callback['function'] );
+				}
+			}
 		}
-
-		$manager->capture_before_core_flush();
-		$flush_to_end(); // The replacement, or PHP's final flush.
 		$manager->close_final_buffer();
+		$flush_to_end(); // PHP's final flush.
 		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
 
 		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
 		$this->assertSame( $this->base_level, ob_get_level() );
 	}
 
 	/**
-	 * @return array<string, array{bool}>
+	 * @return array<string, array{int|null}>
 	 */
-	public function removed_core_flush_cases() {
+	public function removed_core_flush_cases(): array {
 		return [
-			'core flush removed'  => [ false ],
-			'core flush replaced' => [ true ],
+			'core flush removed'                 => [ null ],
+			'core flush replaced at priority 10' => [ 10 ],
+			'core flush replaced at priority 1'  => [ 1 ],
+			'core flush replaced at priority 0'  => [ 0 ],
 		];
 	}
 
