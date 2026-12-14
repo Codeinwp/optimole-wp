@@ -277,11 +277,12 @@ trait Optml_Dam_Offload_Utils {
 	/**
 	 * Get the attachment ID from URL.
 	 *
-	 * @param string $input_url The attachment URL.
+	 * @param string $input_url The attachment URL, JSON-escaped or not.
 	 *
 	 * @return int
 	 */
 	private function attachment_url_to_post_id( $input_url ) {
+		$input_url = $this->unescape_json_url( $input_url );
 		$cached = Optml_Attachment_Cache::get_cached_attachment_id( $input_url );
 
 		if ( $cached !== false ) {

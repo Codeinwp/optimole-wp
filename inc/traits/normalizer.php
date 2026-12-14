@@ -95,6 +95,17 @@ trait Optml_Normalizer {
 	}
 
 	/**
+	 * Decode a JSON-escaped URL, so it matches its plain form.
+	 *
+	 * @param string $url URL, JSON-escaped or not.
+	 *
+	 * @return string Unescaped URL.
+	 */
+	private function unescape_json_url( string $url ): string {
+		return strpos( $url, '\/' ) !== false ? $this->strip_slashes( $url ) : $url;
+	}
+
+	/**
 	 * Escape a value for a preg_replace() replacement, so `$n` and `\n` stay literal.
 	 *
 	 * `\\` still becomes `\`, as before: double-slashed JSON URLs rely on it.
