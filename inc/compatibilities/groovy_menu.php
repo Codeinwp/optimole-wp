@@ -10,8 +10,8 @@
  * and process our buffer at `shutdown` (PHP_INT_MIN) and re-arm an empty one, so
  * Groovy Menu would receive an empty string and drop the menu. In that mode we
  * apply Groovy Menu's final-output filter to the page we capture, before image
- * replacement, and unhook its own shutdown step at that moment. In the default
- * in-handler mode our capture never runs and Groovy Menu keeps its own step.
+ * replacement, and unhook its own shutdown step at that moment. The default mode
+ * re-arms no buffer, so Groovy Menu keeps its own step.
  */
 class Optml_groovy_menu extends Optml_compatibility {
 	/**
