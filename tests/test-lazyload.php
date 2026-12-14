@@ -736,6 +736,33 @@ src="https://www.facebook.com/tr?id=472300923567306&ev=PageView&noscript=1" />
 		remove_filter('optml_lazyload_images_skip','__return_zero');
 	}
 
+	public function test_generic_placeholder_size_from_json_escaped_url_1253() {
+		$skip_limit = new ReflectionProperty( Optml_Lazyload_Replacer::class, 'skip_lazyload_images' );
+		$skip_limit->setAccessible( true );
+		$skip_limit->setValue( null, 0 );
+		$replacer = Optml_Manager::instance()->lazyload_replacer;
+		$replacer->settings->update( 'lazyload_placeholder', 'enabled' );
+		$replacer->init();
+		// A JPG, since an earlier test defines OPTML_DISABLE_PNG_LAZYLOAD.
+		$url     = wp_get_attachment_url( self::factory()->attachment->create_upload_object( OPTML_PATH . 'tests/assets/sample-test.jpg' ) );
+		$escaped_lookups     = [];
+		$log_postmeta_lookup = static function ( $query ) use ( &$escaped_lookups ) {
+			if ( strpos( $query, '_wp_attached_file' ) !== false && strpos( $query, '\/' ) !== false ) {
+				$escaped_lookups[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $log_postmeta_lookup );
+
+		$replaced_content = Optml_Manager::instance()->replace_content( wp_json_encode( [ 'html' => '<img src="' . $url . '">' ] ) );
+
+		remove_filter( 'query', $log_postmeta_lookup );
+		$skip_limit->setValue( null, null );
+
+		$this->assertStringContainsString( $replacer->get_svg_for( 700, 467 ), json_decode( $replaced_content, true )['html'] );
+		$this->assertSame( [], $escaped_lookups );
+	}
+
 	/**
 	 * A tag whose data-src holds a data: placeholder is lazy-loaded from its real URL.
 	 */
