@@ -1783,6 +1783,18 @@ class Test_Media extends WP_UnitTestCase {
 		$this->assertStringContainsString( $original_url, $replaced_content );
 		$this->assertStringContainsString( 'i.optimole.com', $replaced_content );
 	}
+	public function test_replace_json_escaped_external_url_in_editor_content(): void {
+		Optml_Attachment_Cache::reset();
+		$original_url           = 'https://external.com/image.png';
+		$escaped_url            = addcslashes( $original_url, '/' );
+		$content_before_replace = '<!-- wp:cover {"url":"' . $escaped_url . '"} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'i.optimole.com', $replaced_content );
+		$this->assertStringContainsString( $original_url, $replaced_content );
+	}
 	public function test_alter_attachment_image_src() {
 		Optml_Attachment_Cache::reset();
 		$test_data = [
