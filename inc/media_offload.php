@@ -907,12 +907,13 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 	/**
 	 * Get attachment id from local url
 	 *
-	 * @param string $url The url to look for.
+	 * @param string $url The url to look for, JSON-escaped or not.
 	 *
 	 * @return array The attachment id and the size from the url.
 	 */
 	public function get_local_attachement_id_from_url( $url ) {
 
+		$url        = $this->unescape_json_url( $url );
 		$size       = 'full';
 		$found_size = $this->parse_dimensions_from_filename( $url );
 		$url        = $this->add_schema( $url );

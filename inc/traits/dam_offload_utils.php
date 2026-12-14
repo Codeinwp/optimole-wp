@@ -282,9 +282,7 @@ trait Optml_Dam_Offload_Utils {
 	 * @return int
 	 */
 	private function attachment_url_to_post_id( $input_url ) {
-		if ( strpos( $input_url, '\/' ) !== false ) {
-			$input_url = $this->strip_slashes( $input_url );
-		}
+		$input_url = $this->unescape_json_url( $input_url );
 		$cached = Optml_Attachment_Cache::get_cached_attachment_id( $input_url );
 
 		if ( $cached !== false ) {

@@ -1763,6 +1763,17 @@ class Test_Media extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
 		$this->assertStringContainsString( 'process:' . self::$sample_attachement . '/id:', $replaced_content );
 	}
+	public function test_replace_json_escaped_protocol_relative_url_in_editor_content(): void {
+		Optml_Attachment_Cache::reset();
+		$protocol_relative_url  = preg_replace( '#^https?:#', '', Optml_Media_Offload::get_original_url( self::$sample_attachement ) );
+		$escaped_url            = addcslashes( $protocol_relative_url, '/' );
+		$content_before_replace = '<!-- wp:cover {"url":"' . $escaped_url . '","id":' . self::$sample_attachement . '} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'process:' . self::$sample_attachement . '/id:', $replaced_content );
+	}
 	public function test_replacement_editor_with_external_images(){
 		Optml_Attachment_Cache::reset();
 		$original_url = "https://external.com/image.png" ;
