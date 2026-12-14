@@ -270,6 +270,24 @@ class Test_Media extends WP_UnitTestCase {
 		unlink( $outside );
 	}
 
+	public function test_offload_while_disconnected_leaves_the_image_local_issue_1255(): void {
+		Optml_Media_Offload::instance()->rollback_and_update_images( [ self::$sample_attachement ] );
+		$filters     = new ReflectionProperty( Optml_App_Replacer::class, 'filters' );
+		$filters->setAccessible( true );
+		$initialized = $filters->getValue();
+		$filters->setValue( null, null );
+		( new Optml_Settings() )->update( 'service_data', [] );
+
+		try {
+			Optml_Media_Offload::instance()->upload_and_update_existing_images( [ self::$sample_attachement ] );
+		} finally {
+			$filters->setValue( null, $initialized );
+		}
+
+		$this->assertFalse( Optml_Media_Offload::is_uploaded_image( wp_get_attachment_metadata( self::$sample_attachement )['file'] ) );
+		$this->assertSame( 'true', get_post_meta( self::$sample_attachement, Optml_Media_Offload::META_KEYS['offload_error'], true ) );
+	}
+
 	public function test_offload_keeps_size_files_outside_uploads(): void {
 		Optml_Media_Offload::instance()->rollback_and_update_images( [ self::$sample_attachement ] );
 		$outside = self::outside_uploads_file( 'optml-outside-offload-size.jpg' );
@@ -1735,6 +1753,27 @@ class Test_Media extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '-scaled.'.$extension, $replaced_content );
 
 	}
+	public function test_replace_json_escaped_block_attribute_url_in_editor_content_1253() {
+		Optml_Attachment_Cache::reset();
+		$escaped_url            = addcslashes( Optml_Media_Offload::get_original_url( self::$sample_attachement ), '/' );
+		$content_before_replace = '<!-- wp:image {"id":' . self::$sample_attachement . ',"url":"' . $escaped_url . '"} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'process:' . self::$sample_attachement . '/id:', $replaced_content );
+	}
+	public function test_replace_json_escaped_protocol_relative_url_in_editor_content(): void {
+		Optml_Attachment_Cache::reset();
+		$protocol_relative_url  = preg_replace( '#^https?:#', '', Optml_Media_Offload::get_original_url( self::$sample_attachement ) );
+		$escaped_url            = addcslashes( $protocol_relative_url, '/' );
+		$content_before_replace = '<!-- wp:cover {"url":"' . $escaped_url . '","id":' . self::$sample_attachement . '} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'process:' . self::$sample_attachement . '/id:', $replaced_content );
+	}
 	public function test_replacement_editor_with_external_images(){
 		Optml_Attachment_Cache::reset();
 		$original_url = "https://external.com/image.png" ;
@@ -1743,6 +1782,18 @@ class Test_Media extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( $original_url, $replaced_content );
 		$this->assertStringContainsString( 'i.optimole.com', $replaced_content );
+	}
+	public function test_replace_json_escaped_external_url_in_editor_content(): void {
+		Optml_Attachment_Cache::reset();
+		$original_url           = 'https://external.com/image.png';
+		$escaped_url            = addcslashes( $original_url, '/' );
+		$content_before_replace = '<!-- wp:cover {"url":"' . $escaped_url . '"} /-->';
+
+		$replaced_content = Optml_Media_Offload::instance()->replace_urls_in_editor_content( $content_before_replace );
+
+		$this->assertStringNotContainsString( $escaped_url, $replaced_content );
+		$this->assertStringContainsString( 'i.optimole.com', $replaced_content );
+		$this->assertStringContainsString( $original_url, $replaced_content );
 	}
 	public function test_alter_attachment_image_src() {
 		Optml_Attachment_Cache::reset();
