@@ -47,7 +47,7 @@ jobs:
         with:
           fail-on-changes: 'true'
           openrouter-key: ${{ secrets.OPEN_ROUTER_API_KEY }}
-          openrouter-model: 'google/gemini-2.5-flash'
+          openrouter-model: 'google/gemini-3.5-flash-lite'
           base-pot-file: 'optimole-base/languages/optimole-wp.pot'
           target-pot-file: 'optimole-head/languages/optimole-wp.pot'
           github-token: ${{ secrets.BOT_TOKEN }}
