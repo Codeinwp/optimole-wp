@@ -493,7 +493,7 @@ class Test_Buffer extends WP_UnitTestCase {
 	/**
 	 * By default the page under a buffer stacked above ours is still processed
 	 * outside the display handler when core's wp_ob_end_flush_all() was removed,
-	 * or replaced by a flush-all callback at any priority.
+	 * or replaced by a flush-all callback after shutdown priority 0.
 	 *
 	 * @dataProvider removed_core_flush_cases
 	 *
@@ -550,8 +550,46 @@ class Test_Buffer extends WP_UnitTestCase {
 			'core flush removed'                 => [ null ],
 			'core flush replaced at priority 10' => [ 10 ],
 			'core flush replaced at priority 1'  => [ 1 ],
-			'core flush replaced at priority 0'  => [ 0 ],
 		];
+	}
+
+	/**
+	 * By default code that opened a buffer after ours and reads it back on
+	 * shutdown priority 0 keeps its inserted markup when core's
+	 * wp_ob_end_flush_all() was removed, and the page is still processed.
+	 */
+	public function test_default_foreign_buffer_above_can_be_read_back_without_core_flush(): void {
+		remove_filter( 'optml_capture_at_shutdown', '__return_true' );
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+		$probe = function ( string $html ): string {
+			ob_start();
+			ob_end_clean();
+			return $html;
+		};
+		add_filter( 'optml_url_pre_process', $probe );
+		$manager = Optml_Manager::instance();
+		ob_start();
+		$manager->process_template_redirect_content();
+		ob_start(); // Third-party buffer opened after ours.
+		echo self::IMG_TAGS; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$manager->close_buffer();
+
+		$this->assertSame( $this->base_level + 3, ob_get_level(), 'The third-party buffer is still open.' );
+		$this->assertSame( 0, has_action( 'shutdown', [ $manager, 'capture_before_core_flush' ] ) );
+
+		// The third party reads its buffer back on shutdown priority 0 and inserts its markup.
+		$foreign = ob_get_clean();
+		$this->assertSame( self::IMG_TAGS, $foreign );
+		echo '<nav class="read-back">Menu</nav>' . $foreign; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+		$manager->capture_before_core_flush();
+		$manager->close_final_buffer();
+		$out = ob_get_clean();
+		remove_filter( 'optml_url_pre_process', $probe );
+
+		$this->assertSame( 1, substr_count( $out, '<nav class="read-back">Menu</nav>' ) );
+		$this->assertSame( 1, substr_count( $out, 'i.optimole.com' ) );
+		$this->assertSame( $this->base_level, ob_get_level() );
 	}
 
 	/**

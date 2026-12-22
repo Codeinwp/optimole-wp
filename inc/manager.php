@@ -932,9 +932,9 @@ final class Optml_Manager {
 	 * output callback still run it inside that plugin's handler. close_buffer()
 	 * processes it when our buffer is on top. Otherwise the buffers above ours are
 	 * left to their owners, and capture_before_core_flush() processes it right
-	 * before core's wp_ob_end_flush_all(), or at once when that was removed, since
-	 * a replacement may run at any priority. No buffer is opened at shutdown, so code
-	 * that opens a buffer early and reads it back with ob_get_clean() at shutdown
+	 * before core's wp_ob_end_flush_all(), or after the shutdown priority 0 callbacks
+	 * when that was removed. No buffer is opened at shutdown, so code that opens a
+	 * buffer early and reads it back with ob_get_clean() at shutdown priority 0
 	 * (FacetWP, Groovy Menu) keeps working.
 	 *
 	 * When the optml_capture_at_shutdown filter returns true, close_buffer()
@@ -1011,8 +1011,8 @@ final class Optml_Manager {
 			}
 			$priority = has_action( 'shutdown', 'wp_ob_end_flush_all' );
 			if ( $priority === false ) {
-				// A flush-all replacing core's may run at any priority, so ours cannot wait for it.
-				$this->capture_before_core_flush();
+				// After the priority 0 read-backs (FacetWP, Groovy Menu).
+				add_action( 'shutdown', [ $this, 'capture_before_core_flush' ], 0 );
 				return;
 			}
 			$this->schedule_capture_before_core_flush( $priority );
