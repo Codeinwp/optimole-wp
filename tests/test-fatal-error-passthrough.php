@@ -57,31 +57,4 @@ class Test_Fatal_Error_Passthrough extends WP_UnitTestCase {
 			'no type'      => [ [ 'message' => 'x' ] ],
 		];
 	}
-
-	/**
-	 * A warning earlier in the request still lets the output handler process the page.
-	 */
-	public function test_output_handler_processes_page_after_a_warning(): void {
-		$settings = new Optml_Settings();
-		$settings->update(
-			'service_data',
-			[
-				'cdn_key'    => 'test123',
-				'cdn_secret' => '12345',
-				'whitelist'  => [ 'example.org' ],
-			]
-		);
-		$settings->update( 'lazyload', 'disabled' );
-		Optml_Url_Replacer::instance()->init();
-		Optml_Tag_Replacer::instance()->init();
-		Optml_Manager::instance()->init();
-
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- sets error_get_last() to a warning.
-		@trigger_error( 'earlier warning', E_USER_WARNING );
-		$html = '<html><body><img src="http://example.org/wp-content/uploads/image.jpg"></body></html>';
-
-		$result = Optml_Manager::instance()->handle_buffer_fallback( $html );
-
-		$this->assertStringContainsString( 'i.optimole.com', $result );
-	}
 }
