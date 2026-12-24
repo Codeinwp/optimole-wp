@@ -7,6 +7,8 @@ jobs:
   tag:
     name: New version
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@master
       - name: Install node version
@@ -29,6 +31,44 @@ jobs:
         run: npm run dist
       - name: Generate file checksums
         uses: Codeinwp/action-release-checksums@main
+      - name: Read the release version
+        id: release
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Upload release files for the catalog publisher
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: artifact
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the release to the signed catalog and verifies it through the
+  # public catalog API (Codeinwp/themeisle#2107).
+  publish:
+    name: Publish to the release catalog
+    needs: tag
+    permissions:
+      id-token: write
+      contents: read
+    uses: Codeinwp/action-store-release/.github/workflows/publish-release.yml@c9321bfb9a15fb10cb7f0db3468c75f908c25e67 # main 2026-11-24, sends the publisher OIDC token
+    with:
+      product: optimole-wp
+      type: plugin
+      version: ${{ needs.tag.outputs.version }}
+      artifact-name: release-files
+
+  # Uploads to S3 (served by optimole.com's /download/optimole/ link) only
+  # after the catalog holds the release, from the exact files it signed.
+  upload:
+    name: Upload to S3
+    needs: [tag, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the released files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-files
+          path: artifact
       - name: Upload Latest Version to S3
         uses: jakejarvis/s3-sync-action@master
         with:

@@ -907,12 +907,13 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 	/**
 	 * Get attachment id from local url
 	 *
-	 * @param string $url The url to look for.
+	 * @param string $url The url to look for, JSON-escaped or not.
 	 *
 	 * @return array The attachment id and the size from the url.
 	 */
 	public function get_local_attachement_id_from_url( $url ) {
 
+		$url        = $this->unescape_json_url( $url );
 		$size       = 'full';
 		$found_size = $this->parse_dimensions_from_filename( $url );
 		$url        = $this->add_schema( $url );
@@ -1737,6 +1738,15 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 		}
 
 		if ( self::$instance->settings->is_offload_limit_reached() ) {
+			return $meta;
+		}
+
+		// Without a connection init() never ran, so the filters are unset and there is no account to upload to.
+		if ( ! self::$instance->settings->is_connected() ) {
+			update_post_meta( $attachment_id, self::META_KEYS['offload_error'], 'true' );
+
+			self::$instance->logger->add_log( Optml_Logger::LOG_TYPE_OFFLOAD, 'Image ID: ' . $attachment_id . ' was not offloaded: Optimole is not connected.' );
+
 			return $meta;
 		}
 
@@ -3160,12 +3170,13 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 
 		$to_replace = [];
 		foreach ( $raw_extracted as $url ) {
-			$attachment = $this->get_local_attachement_id_from_url( $url );
+			$plain_url  = $this->unescape_json_url( $url );
+			$attachment = $this->get_local_attachement_id_from_url( $plain_url );
 
 			// No local attachment.
 			if ( $attachment['attachment_id'] === 0 ) {
-				if ( $this->can_replace_url( $url ) ) {
-					$to_replace[ $url ] = $this->get_optimized_image_url( $url, 'auto', 'auto' );
+				if ( $this->can_replace_url( $plain_url ) ) {
+					$to_replace[ $url ] = $this->get_optimized_image_url( $plain_url, 'auto', 'auto' );
 				}
 				continue;
 			}
@@ -3178,7 +3189,7 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 			}
 
 			// Get W/H from url.
-			$size   = $this->parse_dimensions_from_filename( $url );
+			$size   = $this->parse_dimensions_from_filename( $plain_url );
 			$width  = $size[0] !== false ? $size[0] : 'auto';
 			$height = $size[1] !== false ? $size[1] : 'auto';
 
@@ -3193,7 +3204,7 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 			}
 
 			// Build the optimized URL.
-			$optimized_url = $this->get_optimized_image_url( self::KEYS['not_processed_flag'] . $attachment_id . '/' . ltrim( $this->get_offloaded_attachment_url( $attachment_id, $url ), '/' ), $width, $height, $resize );
+			$optimized_url = $this->get_optimized_image_url( self::KEYS['not_processed_flag'] . $attachment_id . '/' . ltrim( $this->get_offloaded_attachment_url( $attachment_id, $plain_url ), '/' ), $width, $height, $resize );
 
 			// Drop any image size from the URL.
 			$optimized_url = str_replace( '-' . $width . 'x' . $height, '', $optimized_url );

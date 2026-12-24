@@ -836,7 +836,7 @@ final class Optml_Manager {
 		$urls = array_map(
 			function ( $url ) use ( $upload_resource ) {
 				$is_slashed  = strpos( $url, '\/' ) !== false;
-				$is_relative = strpos(
+				$is_relative = null !== $upload_resource && strpos(
 					$url,
 					$is_slashed ?
 										addcslashes( $upload_resource['content_path'], '/' ) :
