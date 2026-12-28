@@ -1,3 +1,9 @@
+##### [Version 4.2.22](https://github.com/Codeinwp/optimole-wp/compare/v4.2.21...v4.2.22) (2026-12-24)
+
+- Fixed PHP warnings when replacing image URLs before setup finished.
+- Fixed lazyload placeholders showing wrong size in REST responses.
+- Updated dependencies
+
 ##### [Version 4.2.21](https://github.com/Codeinwp/optimole-wp/compare/v4.2.20...v4.2.21) (2026-11-25)
 
 - Fixed Cloud Library staying on Loading on slow admin pages

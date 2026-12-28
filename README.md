@@ -2,9 +2,9 @@
 **Contributors:** [optimole](https://profiles.wordpress.org/optimole/)  
 **Tags:** image optimization, optimize images, compress images, webp, avif  
 **Requires at least:** 5.5  
-**Tested up to:** 7.1  
+**Tested up to:** 7.2  
 **Requires PHP:** 7.4  
-**Stable tag:** 4.2.21  
+**Stable tag:** 4.2.22  
 **License:** GPLv3  
 **License URI:** https://www.gnu.org/licenses/gpl-3.0.en.html  
 
@@ -248,13 +248,10 @@ Discover how to make the most of Optimole with our detailed and user-friendly [d
 
 ## Changelog ##
 
-##### [Version 4.2.21](https://github.com/Codeinwp/optimole-wp/compare/v4.2.20...v4.2.21) (2026-11-25)
+##### [Version 4.2.22](https://github.com/Codeinwp/optimole-wp/compare/v4.2.21...v4.2.22) (2026-12-24)
 
-- Fixed Cloud Library staying on Loading on slow admin pages
-- Fixed storing of above-fold background images
-- Fixed above-the-fold background images staying lazy-loaded after profiling
-- Added a Help panel to make it easier to contact support and find answers
-- Enhanced security
+- Fixed PHP warnings when replacing image URLs before setup finished.
+- Fixed lazyload placeholders showing wrong size in REST responses.
 - Updated dependencies
 
 
