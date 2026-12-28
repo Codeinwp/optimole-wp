@@ -4,7 +4,7 @@ Tags: image optimization, optimize images, compress images, webp, avif
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.2.22
+Stable tag: 4.2.23
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.en.html
 
@@ -248,11 +248,9 @@ Discover how to make the most of Optimole with our detailed and user-friendly [d
 
 == Changelog ==
 
-##### [Version 4.2.22](https://github.com/Codeinwp/optimole-wp/compare/v4.2.21...v4.2.22) (2026-12-24)
+##### [Version 4.2.23](https://github.com/Codeinwp/optimole-wp/compare/v4.2.22...v4.2.23) (2026-12-28)
 
-- Fixed PHP warnings when replacing image URLs before setup finished.
-- Fixed lazyload placeholders showing wrong size in REST responses.
-- Updated dependencies
+- Fixed a fatal error that could happen when another plugin opens its own output buffer while Optimole was processing the page
 
 
 
