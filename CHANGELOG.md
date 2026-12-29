@@ -1,3 +1,7 @@
+##### [Version 4.2.23](https://github.com/Codeinwp/optimole-wp/compare/v4.2.22...v4.2.23) (2026-12-28)
+
+- Fixed a fatal error that could happen when another plugin opens its own output buffer while Optimole was processing the page
+
 ##### [Version 4.2.22](https://github.com/Codeinwp/optimole-wp/compare/v4.2.21...v4.2.22) (2026-12-24)
 
 - Fixed PHP warnings when replacing image URLs before setup finished.
