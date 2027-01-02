@@ -68,35 +68,39 @@ class Test_Connection extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Selecting an application stores the API key that offloads to it. Without one, the stored key made the request.
+	 * Connecting and selecting an application store the API key that was used. Without one, that is the stored key.
 	 *
-	 * @dataProvider selection_api_keys
+	 * @dataProvider connection_api_keys
 	 */
-	public function test_selected_application_keeps_its_api_key( string $sent, string $stored ): void {
+	public function test_connection_keeps_its_api_key( string $route, string $sent, string $stored, int $updates ): void {
 		( new Optml_Settings() )->update( 'api_key', 'first-key' );
 		$reply = static function () {
-			return [ 'headers' => [], 'body' => '{"code":200,"data":{"cdn_key":"second"}}', 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
+			return [ 'headers' => [], 'body' => '{"code":200,"data":{"cdn_key":"second","app_count":2}}', 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
 		};
-		$request = new WP_REST_Request( 'POST', '/optml/v1/select_application' );
+		$request = new WP_REST_Request( 'POST', '/optml/v1/' . $route );
 		$request->set_param( 'api_key', $sent );
 		$request->set_param( 'application', 'second' );
+		$before = did_filter( 'optml_dont_trigger_settings_updated' );
 
 		add_filter( 'pre_http_request', $reply );
-		( new Optml_Rest() )->select_application( $request );
+		( new Optml_Rest() )->$route( $request );
 		remove_filter( 'pre_http_request', $reply );
 
-		$settings = new Optml_Settings();
-		$this->assertSame( 'second', $settings->get( 'service_data' )['cdn_key'] );
-		$this->assertSame( $stored, $settings->get( 'api_key' ) );
+		$this->assertSame( $stored, ( new Optml_Settings() )->get( 'api_key' ) );
+		$this->assertSame( $updates, did_filter( 'optml_dont_trigger_settings_updated' ) - $before );
 	}
 
 	/**
-	 * @return array<string, array{string, string}> The API key sent, and the one stored afterwards.
+	 * @return array<string, array{string, string, string, int}> The route, the API key sent, the one stored afterwards and the number of settings updates.
 	 */
-	public static function selection_api_keys(): array {
+	public static function connection_api_keys(): array {
 		return [
-			'another key' => [ 'second-key', 'second-key' ],
-			'an empty key' => [ '', 'first-key' ],
+			'connect with another key' => [ 'connect', 'second-key', 'second-key', 1 ],
+			'connect with an empty key' => [ 'connect', '', 'first-key', 0 ],
+			'select with another key' => [ 'select_application', 'second-key', 'second-key', 2 ],
+			'select with the stored key' => [ 'select_application', 'first-key', 'first-key', 1 ],
+			'select with an empty key' => [ 'select_application', '', 'first-key', 1 ],
+			'select with a key Optml_Api ignores' => [ 'select_application', '0', 'first-key', 1 ],
 		];
 	}
 

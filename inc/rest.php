@@ -417,7 +417,7 @@ class Optml_Rest {
 			return $this->response( __( 'Can not connect to Optimole service', 'optimole-wp' ) . $extra, 400 );
 		}
 		$settings = new Optml_Settings();
-		$settings->update( 'api_key', $api_key );
+		$this->store_api_key( $settings, $api_key );
 
 		if ( isset( $data['extra_visits'] ) ) {
 			$settings->update_frontend_banner_from_remote( $data['extra_visits'] );
@@ -455,11 +455,23 @@ class Optml_Rest {
 			wp_send_json_error( __( 'Can not connect to Optimole service', 'optimole-wp' ) . $extra );
 		}
 		$settings = new Optml_Settings();
-		if ( $api_key !== '' && $api_key !== $settings->get( 'api_key' ) ) {
-			$settings->update( 'api_key', $api_key );
-		}
+		$this->store_api_key( $settings, $api_key );
 		$settings->update( 'service_data', $data );
 		return $this->response( $data );
+	}
+
+	/**
+	 * Store the API key a request was made with. Given an empty one, Optml_Api used the stored key.
+	 *
+	 * @param Optml_Settings $settings Settings.
+	 * @param string         $api_key API key.
+	 *
+	 * @return void
+	 */
+	private function store_api_key( $settings, $api_key ) {
+		if ( ! empty( $api_key ) && $api_key !== $settings->get( 'api_key' ) ) {
+			$settings->update( 'api_key', $api_key );
+		}
 	}
 
 	/**
