@@ -142,6 +142,11 @@ class Optml_Settings {
 			restore_current_blog();
 		}
 
+		// Older versions stored the upload secret: without it here, the next save of any setting removes it.
+		if ( is_array( self::$options['service_data'] ) ) {
+			unset( self::$options['service_data']['cdn_secret'] );
+		}
+
 		if ( defined( 'OPTIML_USE_ENV' ) && constant( 'OPTIML_USE_ENV' ) && $this->to_boolean( constant( 'OPTIML_USE_ENV' ) ) ) {
 
 			if ( defined( 'OPTIML_API_KEY' )

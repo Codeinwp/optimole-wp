@@ -82,14 +82,16 @@ class Optml_Config {
 	/**
 	 * Service settings.
 	 *
-	 * @param array $service_settings Service settings.
+	 * @param array{key?: string, domain?: string, api_key?: string} $service_settings The CDN key, the custom domain and the account's API key.
 	 *
-	 * @throws \InvalidArgumentException In case that key is not provided.
+	 * @return void
+	 *
+	 * @throws \InvalidArgumentException In case that the CDN key is not provided.
 	 */
 	public static function init( $service_settings = [] ) {
 
 		if ( empty( $service_settings['key'] ) && ! defined( 'OPTML_KEY' ) ) {
-			throw new \InvalidArgumentException( 'Optimole SDK requires service api key.' ); // @codeCoverageIgnore
+			throw new \InvalidArgumentException( 'Optimole SDK requires the CDN key.' ); // @codeCoverageIgnore
 		}
 
 		if ( defined( 'OPTML_KEY' ) ) {
