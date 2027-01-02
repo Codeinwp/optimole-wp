@@ -1508,7 +1508,8 @@ class Optml_Admin {
 		}
 		$api_key        = $this->settings->get( 'api_key' );
 		$service_data   = $this->settings->get( 'service_data' );
-		if ( ! is_array( $service_data ) ) {
+		// A site without a stored API key has to connect again, so its dashboard starts like the one of a new site.
+		if ( ! is_array( $service_data ) || empty( $api_key ) ) {
 			$service_data = [];
 		}
 		$user           = get_userdata( get_current_user_id() );

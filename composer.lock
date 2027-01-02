@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fea9ed731d69e59f5089fa14a003e3e3",
+    "content-hash": "1dc07bfde98437c837de144b0dbf8b28",
     "packages": [
         {
             "name": "codeinwp/optimole-sdk",
-            "version": "v1.3.0",
+            "version": "dev-feat/upload-with-api-key",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Codeinwp/optimole-php-sdk.git",
-                "reference": "15ce5e000ff005c6a8dfb15142916780eae645a1"
+                "reference": "46d1309af8002015432af7f6612ce0a82ed531cb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Codeinwp/optimole-php-sdk/zipball/15ce5e000ff005c6a8dfb15142916780eae645a1",
-                "reference": "15ce5e000ff005c6a8dfb15142916780eae645a1",
+                "url": "https://api.github.com/repos/Codeinwp/optimole-php-sdk/zipball/46d1309af8002015432af7f6612ce0a82ed531cb",
+                "reference": "46d1309af8002015432af7f6612ce0a82ed531cb",
                 "shasum": ""
             },
             "require": {
@@ -60,7 +60,8 @@
                 "issues": "https://github.com/Codeinwp/codeinwp/optimole-php-sdk/issues",
                 "source": "https://github.com/Codeinwp/optimole-php-sdk"
             },
-            "time": "2026-11-05T09:54:25+00:00"
+            "time": "2027-01-02T12:14:43+00:00",
+            "published-time": "2027-01-02T12:14:48+00:00"
         },
         {
             "name": "codeinwp/themeisle-sdk",
@@ -2673,9 +2674,18 @@
             "time": "2025-02-09T18:58:54+00:00"
         }
     ],
-    "aliases": [],
+    "aliases": [
+        {
+            "package": "codeinwp/optimole-sdk",
+            "version": "dev-feat/upload-with-api-key",
+            "alias": "1.4.0",
+            "alias_normalized": "1.4.0.0"
+        }
+    ],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "codeinwp/optimole-sdk": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
@@ -2685,5 +2695,5 @@
     "platform-overrides": {
         "php": "7.4"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -57,31 +57,6 @@ const {
 const { createNotice } = dispatch( 'core/notices' );
 
 
-export const sendOnboardingImages = ( data = {}) => {
-	data.offset = undefined !== data.offset ? data.offset : 0;
-
-	apiFetch({
-		path: optimoleDashboardApp.routes['upload_onboard_images'],
-		method: 'POST',
-		data
-	})
-		.then( response => {
-			if ( false === response.data && 1000 > data.offset ) {
-				sendOnboardingImages({
-					offset: data.offset + 100
-				});
-			}
-
-			if ( 'success' === response.code ) {
-				console.log( '%c Images Crawled.', 'color: #59B278' );
-			}
-		})
-		.catch( error => {
-			console.log( 'Error while crawling images', error );
-			return error.data;
-		});
-};
-
 export const registerAccount = ( data, callback = () => {}) => {
 	setIsConnecting( true );
 	setIsLoading( true );
@@ -105,7 +80,6 @@ export const registerAccount = ( data, callback = () => {}) => {
 				setAPIKey( response.data.api_key );
 				setUserData( response.data );
 				setAvailableApps( response.data );
-				sendOnboardingImages();
 				toggleDashboardSidebarSubmenu( true );
 			}
 
@@ -152,7 +126,6 @@ export const connectAccount = ( data, callback = () => {}) => {
 					setUserData( response.data );
 				}
 
-				sendOnboardingImages();
 				toggleDashboardSidebarSubmenu( true );
 
 				console.log( '%c Optimole API connection successful.', 'color: #59B278' );

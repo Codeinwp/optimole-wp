@@ -18,11 +18,19 @@ class Test_Api_Requests extends WP_UnitTestCase {
 	private $requests = [];
 
 	/**
+	 * The body every request is answered with.
+	 *
+	 * @var string
+	 */
+	private $response_body = '{}';
+
+	/**
 	 * Set up the test environment before each test.
 	 */
 	public function setUp(): void {
 		parent::setUp();
-		$this->requests = [];
+		$this->requests      = [];
+		$this->response_body = '{}';
 		add_filter( 'pre_http_request', [ $this, 'capture_request' ], 10, 2 );
 	}
 
@@ -39,7 +47,7 @@ class Test_Api_Requests extends WP_UnitTestCase {
 
 		return [
 			'headers'  => [],
-			'body'     => '{}',
+			'body'     => $this->response_body,
 			'response' => [
 				'code'    => 200,
 				'message' => 'OK',
@@ -56,12 +64,29 @@ class Test_Api_Requests extends WP_UnitTestCase {
 		$api = new Optml_Api();
 
 		$api->get_user_data( 'test-key' );
-		$api->call_onboard_api( [ 'https://example.org/a.jpg' ] );
 		$api->log_offload_error( [ 'response' => [ 'code' => 500 ] ] );
 
-		$this->assertCount( 3, $this->requests );
+		$this->assertCount( 2, $this->requests );
 		foreach ( $this->requests as $args ) {
 			$this->assertTrue( $args['sslverify'] );
 		}
+	}
+
+	/**
+	 * The account data the service returns reaches the plugin without the upload secret.
+	 */
+	public function test_user_data_has_no_secret(): void {
+		$this->response_body = '{"code":200,"data":{"cdn_key":"key","cdn_secret":"secret","plan":"free"}}';
+
+		$this->assertSame( [ 'cdn_key' => 'key', 'plan' => 'free' ], ( new Optml_Api() )->get_user_data( 'test-key' ) );
+	}
+
+	/**
+	 * So does the account a registration creates.
+	 */
+	public function test_created_account_has_no_secret(): void {
+		$this->response_body = '{"code":200,"data":{"res":{"api_key":"api","cdn_key":"key","cdn_secret":"secret"}}}';
+
+		$this->assertSame( [ 'res' => [ 'api_key' => 'api', 'cdn_key' => 'key' ] ], ( new Optml_Api() )->create_account( 'user@example.org' ) );
 	}
 }

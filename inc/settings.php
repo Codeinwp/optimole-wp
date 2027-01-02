@@ -142,6 +142,11 @@ class Optml_Settings {
 			restore_current_blog();
 		}
 
+		// Older versions stored the upload secret: without it here, the next save of any setting removes it.
+		if ( is_array( self::$options['service_data'] ) ) {
+			unset( self::$options['service_data']['cdn_secret'] );
+		}
+
 		if ( defined( 'OPTIML_USE_ENV' ) && constant( 'OPTIML_USE_ENV' ) && $this->to_boolean( constant( 'OPTIML_USE_ENV' ) ) ) {
 
 			if ( defined( 'OPTIML_API_KEY' )
@@ -188,14 +193,8 @@ class Optml_Settings {
 	 */
 	public function is_connected() {
 		$service_data = $this->get( 'service_data' );
-		if ( ! isset( $service_data['cdn_key'] ) ) {
-			return false;
-		}
-		if ( empty( $service_data ['cdn_key'] ) || empty( $service_data['cdn_secret'] ) ) {
-			return false;
-		}
 
-		return true;
+		return ! empty( $service_data['cdn_key'] );
 	}
 
 	/**

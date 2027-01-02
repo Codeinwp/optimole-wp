@@ -32,12 +32,17 @@ jest.mock( '../helpers', () => ({ toggleDashboardSidebarSubmenu: jest.fn() }) );
 
 global.optimoleDashboardApp = {
 	nonce: 'nonce',
-	routes: { number_of_images_and_pages: '/optml/v1/number_of_images_and_pages' }
+	routes: {
+		connect: '/optml/v1/connect',
+		'number_of_images_and_pages': '/optml/v1/number_of_images_and_pages',
+		'register_service': '/optml/v1/register_service',
+		'upload_onboard_images': '/optml/v1/upload_onboard_images'
+	}
 };
 global.jQuery = { ajax: jest.fn() };
 
 const apiFetch = require( '@wordpress/api-fetch' );
-const { callSync } = require( '../api' );
+const { callSync, connectAccount, registerAccount } = require( '../api' );
 
 describe( 'api module', () => {
 	test( 'loads when @wordpress/notices has no store export', () => {
@@ -46,6 +51,23 @@ describe( 'api module', () => {
 });
 
 const flushPromises = () => new Promise( resolve => setTimeout( resolve, 0 ) );
+
+describe( 'connecting an account', () => {
+	test.each([
+		[ 'registerAccount', registerAccount, '/optml/v1/register_service' ],
+		[ 'connectAccount', connectAccount, '/optml/v1/connect' ]
+	])( '%s sends one request', async( name, connect, path ) => {
+		apiFetch.mockClear();
+		apiFetch.mockResolvedValue({ json: () => Promise.resolve({ code: 'success', data: { 'api_key': 'api-key' }}) });
+
+		connect({});
+		await flushPromises();
+		const paths = apiFetch.mock.calls.map( ([ request ]) => request.path );
+		apiFetch.mockReset();
+
+		expect( paths ).toEqual([ path ]);
+	});
+});
 
 describe( 'callSync', () => {
 	beforeEach( () => {

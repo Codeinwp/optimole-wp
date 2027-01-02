@@ -736,7 +736,7 @@ class Test_Admin extends WP_UnitTestCase {
 			'body'     => '',
 		];
 
-		if ( 'https://generateurls-prod.i.optimole.com/upload' === $url ) {
+		if ( 'https://dashboard.optimole.com/api/integrations/wordpress/upload' === $url ) {
 			$response['body'] = '{"getUrl": "getUrl"}';
 			return $response;
 		}

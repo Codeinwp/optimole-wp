@@ -1742,10 +1742,13 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 		}
 
 		// Without a connection init() never ran, so the filters are unset and there is no account to upload to.
-		if ( ! self::$instance->settings->is_connected() ) {
+		// Older versions uploaded without the API key, so a connected site may not have one stored.
+		$is_connected = self::$instance->settings->is_connected();
+		if ( ! $is_connected || empty( self::$instance->settings->get( 'api_key' ) ) ) {
 			update_post_meta( $attachment_id, self::META_KEYS['offload_error'], 'true' );
 
-			self::$instance->logger->add_log( Optml_Logger::LOG_TYPE_OFFLOAD, 'Image ID: ' . $attachment_id . ' was not offloaded: Optimole is not connected.' );
+			$reason = $is_connected ? 'no API key is stored. Connect to Optimole again.' : 'Optimole is not connected.';
+			self::$instance->logger->add_log( Optml_Logger::LOG_TYPE_OFFLOAD, 'Image ID: ' . $attachment_id . ' was not offloaded: ' . $reason );
 
 			return $meta;
 		}

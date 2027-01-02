@@ -64,7 +64,7 @@ class Test_Media extends WP_UnitTestCase {
 				'filename' => '',
 			);
 		}
-		if ( $url === "https://generateurls-prod.i.optimole.com/upload" ) {
+		if ( $url === "https://dashboard.optimole.com/api/integrations/wordpress/upload" ) {
 
 			$body = '{"uploadUrl":"https://uploadUrl?Content-Type=image/jpeg","tableId":"579c7f7707ce87caa65fdf50c238a117" }';
 
@@ -186,6 +186,7 @@ class Test_Media extends WP_UnitTestCase {
 			'whitelist'  => [ 'example.com', 'example.org','external.com' ],
 
 		] );
+		$settings->update( 'api_key', 'test-key' );
 		$settings->update( 'no_script', 'enabled' );
 		$settings->update( 'lazyload', 'enabled' );
 		$settings->update( 'offload_media', 'enabled' );
