@@ -68,15 +68,17 @@ class Test_Connection extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Selecting an application stores the API key that offloads to it.
+	 * Selecting an application stores the API key that offloads to it. Without one, the stored key made the request.
+	 *
+	 * @dataProvider selection_api_keys
 	 */
-	public function test_selected_application_keeps_its_api_key(): void {
+	public function test_selected_application_keeps_its_api_key( string $sent, string $stored ): void {
 		( new Optml_Settings() )->update( 'api_key', 'first-key' );
 		$reply = static function () {
 			return [ 'headers' => [], 'body' => '{"code":200,"data":{"cdn_key":"second"}}', 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
 		};
 		$request = new WP_REST_Request( 'POST', '/optml/v1/select_application' );
-		$request->set_param( 'api_key', 'second-key' );
+		$request->set_param( 'api_key', $sent );
 		$request->set_param( 'application', 'second' );
 
 		add_filter( 'pre_http_request', $reply );
@@ -85,7 +87,17 @@ class Test_Connection extends WP_UnitTestCase {
 
 		$settings = new Optml_Settings();
 		$this->assertSame( 'second', $settings->get( 'service_data' )['cdn_key'] );
-		$this->assertSame( 'second-key', $settings->get( 'api_key' ) );
+		$this->assertSame( $stored, $settings->get( 'api_key' ) );
+	}
+
+	/**
+	 * @return array<string, array{string, string}> The API key sent, and the one stored afterwards.
+	 */
+	public static function selection_api_keys(): array {
+		return [
+			'another key' => [ 'second-key', 'second-key' ],
+			'an empty key' => [ '', 'first-key' ],
+		];
 	}
 
 	/**

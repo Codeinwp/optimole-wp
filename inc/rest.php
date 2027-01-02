@@ -455,7 +455,9 @@ class Optml_Rest {
 			wp_send_json_error( __( 'Can not connect to Optimole service', 'optimole-wp' ) . $extra );
 		}
 		$settings = new Optml_Settings();
-		$settings->update( 'api_key', $api_key );
+		if ( $api_key !== '' && $api_key !== $settings->get( 'api_key' ) ) {
+			$settings->update( 'api_key', $api_key );
+		}
 		$settings->update( 'service_data', $data );
 		return $this->response( $data );
 	}
