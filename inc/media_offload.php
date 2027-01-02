@@ -1750,6 +1750,15 @@ class Optml_Media_Offload extends Optml_App_Replacer {
 			return $meta;
 		}
 
+		// Older versions uploaded without the API key, so a connected site may not have one stored.
+		if ( empty( self::$instance->settings->get( 'api_key' ) ) ) {
+			update_post_meta( $attachment_id, self::META_KEYS['offload_error'], 'true' );
+
+			self::$instance->logger->add_log( Optml_Logger::LOG_TYPE_OFFLOAD, 'Image ID: ' . $attachment_id . ' was not offloaded: no API key is stored. Connect to Optimole again.' );
+
+			return $meta;
+		}
+
 		if ( OPTML_DEBUG_MEDIA ) {
 			do_action( 'optml_log', 'called generate meta' );
 		}

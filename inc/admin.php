@@ -1553,7 +1553,8 @@ class Optml_Admin {
 			'strings'                    => $this->get_dashboard_strings(),
 			'assets_url'                 => OPTML_URL . 'assets/',
 			'dam_url'                    => 'admin.php?page=optimole-dam',
-			'connection_status'          => empty( $service_data ) ? 'no' : 'yes',
+			// Without an API key the dashboard shows the form that asks for one.
+			'connection_status'          => empty( $service_data ) || empty( $api_key ) ? 'no' : 'yes',
 			'has_application'            => isset( $service_data['app_count'] ) && $service_data['app_count'] >= 1 ? 'yes' : 'no',
 			'user_status'                => $user_status,
 			'available_apps'             => $available_apps,

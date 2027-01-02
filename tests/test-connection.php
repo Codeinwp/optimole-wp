@@ -122,9 +122,48 @@ class Test_Connection extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A connected site without a stored API key keeps its new images local, and its dashboard asks to connect again.
+	 */
+	public function test_site_without_api_key_has_to_reconnect(): void {
+		$settings = new Optml_Settings();
+		$settings->update( 'service_data', [ 'cdn_key' => 'test123', 'app_count' => 1, 'whitelist' => [ 'example.com' ] ] );
+		$settings->update( 'api_key', '' );
+		$settings->update( 'offload_media', 'enabled' );
+		$reply = static function () {
+			return new WP_Error( 'offline' );
+		};
+		$id   = self::factory()->attachment->create();
+		$meta = [ 'file' => '2026/01/a.jpg', 'width' => 10, 'height' => 10 ];
+
+		add_filter( 'pre_http_request', $reply );
+		$result = Optml_Media_Offload::instance()->generate_image_meta( $meta, $id );
+		remove_filter( 'pre_http_request', $reply );
+
+		$this->assertTrue( $settings->is_connected() );
+		$this->assertSame( $meta, $result );
+		$this->assertSame( 'true', get_post_meta( $id, Optml_Media_Offload::META_KEYS['offload_error'], true ) );
+		$this->assertStringContainsString( 'no API key is stored', Optml_Logger::instance()->get_log( Optml_Logger::LOG_TYPE_OFFLOAD ) );
+		$this->assertSame( 'no', $this->dashboard_data()['connection_status'] );
+
+		$settings->update( 'api_key', 'api-key' );
+		$this->assertSame( 'yes', $this->dashboard_data()['connection_status'] );
+	}
+
+	/**
 	 * The dashboard is not given a route for the retired onboarding request.
 	 */
 	public function test_onboarding_route_is_gone(): void {
 		$this->assertArrayNotHasKey( 'upload_onboard_images', array_merge( ...array_values( Optml_Rest::$rest_routes ) ) );
+	}
+
+	/**
+	 * @return array<string, mixed> The data the dashboard page is given.
+	 */
+	private function dashboard_data(): array {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$method = new ReflectionMethod( Optml_Admin::class, 'localize_dashboard_app' );
+		$method->setAccessible( true );
+
+		return $method->invoke( new Optml_Admin() );
 	}
 }
