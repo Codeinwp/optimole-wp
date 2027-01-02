@@ -186,6 +186,7 @@ class Test_Media extends WP_UnitTestCase {
 			'whitelist'  => [ 'example.com', 'example.org','external.com' ],
 
 		] );
+		$settings->update( 'api_key', 'test-key' );
 		$settings->update( 'no_script', 'enabled' );
 		$settings->update( 'lazyload', 'enabled' );
 		$settings->update( 'offload_media', 'enabled' );

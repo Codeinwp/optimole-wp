@@ -126,7 +126,7 @@ class Test_Connection extends WP_UnitTestCase {
 	 */
 	public function test_site_without_api_key_has_to_reconnect(): void {
 		$settings = new Optml_Settings();
-		$settings->update( 'service_data', [ 'cdn_key' => 'test123', 'app_count' => 1, 'whitelist' => [ 'example.com' ] ] );
+		$settings->update( 'service_data', [ 'cdn_key' => 'test123', 'app_count' => 1, 'available_apps' => [ [ 'key' => 'test123', 'status' => 'active' ] ], 'whitelist' => [ 'example.com' ] ] );
 		$settings->update( 'api_key', '' );
 		$settings->update( 'offload_media', 'enabled' );
 		$reply = static function () {
@@ -143,7 +143,8 @@ class Test_Connection extends WP_UnitTestCase {
 		$this->assertSame( $meta, $result );
 		$this->assertSame( 'true', get_post_meta( $id, Optml_Media_Offload::META_KEYS['offload_error'], true ) );
 		$this->assertStringContainsString( 'no API key is stored', Optml_Logger::instance()->get_log( Optml_Logger::LOG_TYPE_OFFLOAD ) );
-		$this->assertSame( 'no', $this->dashboard_data()['connection_status'] );
+		$new_site = [ 'connection_status' => 'no', 'has_application' => 'no', 'user_status' => 'inactive', 'available_apps' => null, 'user_data' => [] ];
+		$this->assertSame( $new_site, array_intersect_key( $this->dashboard_data(), $new_site ) );
 
 		$settings->update( 'api_key', 'api-key' );
 		$this->assertSame( 'yes', $this->dashboard_data()['connection_status'] );
