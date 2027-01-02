@@ -548,7 +548,6 @@ export interface Routes {
   disconnect: string
   poll_optimized_images: string
   get_sample_rate: string
-  upload_onboard_images: string
   number_of_images_and_pages: string
   clear_offload_errors: string
   get_offload_conflicts: string
@@ -568,7 +567,6 @@ export interface UserData {
   picture: string
   validated: string
   cdn_key: string
-  cdn_secret: string
   whitelist: string[]
   plan: string
   status: string

@@ -361,18 +361,6 @@ parameters:
 			path: inc/api.php
 
 		-
-			message: '#^Method Optml_Api\:\:call_onboard_api\(\) has parameter \$images with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: inc/api.php
-
-		-
-			message: '#^Method Optml_Api\:\:call_onboard_api\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: inc/api.php
-
-		-
 			message: '#^Method Optml_Api\:\:connect\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

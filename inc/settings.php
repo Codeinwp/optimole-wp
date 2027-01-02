@@ -188,14 +188,8 @@ class Optml_Settings {
 	 */
 	public function is_connected() {
 		$service_data = $this->get( 'service_data' );
-		if ( ! isset( $service_data['cdn_key'] ) ) {
-			return false;
-		}
-		if ( empty( $service_data ['cdn_key'] ) || empty( $service_data['cdn_secret'] ) ) {
-			return false;
-		}
 
-		return true;
+		return ! empty( $service_data['cdn_key'] );
 	}
 
 	/**

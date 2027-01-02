@@ -67,12 +67,6 @@ class Optml_Config {
 	 */
 	public static $key = '';
 	/**
-	 * Service secret key used for signing the requests.
-	 *
-	 * @var string Secret key.
-	 */
-	public static $secret = '';
-	/**
 	 * Service url.
 	 *
 	 * @var string Service url.
@@ -90,23 +84,16 @@ class Optml_Config {
 	 *
 	 * @param array $service_settings Service settings.
 	 *
-	 * @throws \InvalidArgumentException In case that key or secret is not provided.
+	 * @throws \InvalidArgumentException In case that key is not provided.
 	 */
 	public static function init( $service_settings = [] ) {
 
 		if ( empty( $service_settings['key'] ) && ! defined( 'OPTML_KEY' ) ) {
 			throw new \InvalidArgumentException( 'Optimole SDK requires service api key.' ); // @codeCoverageIgnore
 		}
-		if ( empty( $service_settings['secret'] ) && ! defined( 'OPTML_SECRET' ) ) {
-			throw new \InvalidArgumentException( 'Optimole SDK requires service secret key.' ); // @codeCoverageIgnore
-		}
 
 		if ( defined( 'OPTML_KEY' ) ) {
 			self::$key = constant( 'OPTML_KEY' );
-		}
-
-		if ( defined( 'OPTML_SECRET' ) ) {
-			self::$secret = constant( 'OPTML_SECRET' );
 		}
 
 		if ( defined( 'OPTML_BASE_DOMAIN' ) ) {
@@ -115,10 +102,6 @@ class Optml_Config {
 
 		if ( ! empty( $service_settings['key'] ) ) {
 			self::$key = trim( strtolower( $service_settings['key'] ) );
-		}
-
-		if ( ! empty( $service_settings['secret'] ) ) {
-			self::$secret = trim( $service_settings['secret'] );
 		}
 		self::$service_url = sprintf( 'https://%s.%s', self::$key, self::$base_domain );
 		if ( defined( 'OPTML_CUSTOM_DOMAIN' ) ) {
@@ -137,10 +120,9 @@ class Optml_Config {
 			$options['upload_api_url'] = OPTIML_UPLOAD_API_ROOT;
 		}
 
-		if ( isset( $service_settings['key'], $service_settings['secret'], $service_settings['api_key'] ) ) {
+		if ( isset( $service_settings['key'], $service_settings['api_key'] ) ) {
 			$options['upload_api_credentials'] = [
 				'userKey' => $service_settings['key'],
-				'secret' => $service_settings['secret'],
 			];
 			$options['dashboard_api_key'] = $service_settings['api_key'];
 		}

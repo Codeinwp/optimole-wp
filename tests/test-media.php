@@ -64,7 +64,7 @@ class Test_Media extends WP_UnitTestCase {
 				'filename' => '',
 			);
 		}
-		if ( $url === "https://generateurls-prod.i.optimole.com/upload" ) {
+		if ( $url === "https://dashboard.optimole.com/api/integrations/wordpress/upload" ) {
 
 			$body = '{"uploadUrl":"https://uploadUrl?Content-Type=image/jpeg","tableId":"579c7f7707ce87caa65fdf50c238a117" }';
 

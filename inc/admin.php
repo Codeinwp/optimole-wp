@@ -1511,6 +1511,8 @@ class Optml_Admin {
 		if ( ! is_array( $service_data ) ) {
 			$service_data = [];
 		}
+		// A version that kept the secret can have stored this data; the next sync replaces it.
+		unset( $service_data['cdn_secret'] );
 		$user           = get_userdata( get_current_user_id() );
 		$user_status    = 'inactive';
 		$auto_connect   = get_option( Optml_Settings::OPTML_USER_EMAIL, 'no' );

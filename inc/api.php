@@ -16,12 +16,6 @@ final class Optml_Api {
 	 */
 	private $api_root = 'https://dashboard.optimole.com/api/';
 	/**
-	 * Optimole onboard api root url.
-	 *
-	 * @var string Api root.
-	 */
-	private $onboard_api_root = 'https://onboard.i.optimole.com/onboard_api/';
-	/**
 	 * Optimole offload conflicts api root url.
 	 *
 	 * @var string Api root.
@@ -41,9 +35,6 @@ final class Optml_Api {
 		$this->api_key = $settings->get( 'api_key' );
 		if ( defined( 'OPTIML_API_ROOT' ) ) {
 			$this->api_root = constant( 'OPTIML_API_ROOT' );
-		}
-		if ( defined( 'OPTIML_ONBOARD_API_ROOT' ) ) {
-			$this->onboard_api_root = constant( 'OPTIML_ONBOARD_API_ROOT' );
 		}
 		if ( defined( 'OPTIML_UPLOAD_CONFLICTS_API_ROOT' ) ) {
 			$this->upload_conflicts_api = constant( 'OPTIML_UPLOAD_CONFLICTS_API_ROOT' );
@@ -228,7 +219,28 @@ final class Optml_Api {
 			) : false;
 		}
 
-		return $response['data'];
+		return $this->without_secret( $response['data'] );
+	}
+
+	/**
+	 * Drop the upload secret, which only older plugin versions use. The registration answer holds the account under
+	 * "res".
+	 *
+	 * @param mixed $data The data the service returned.
+	 *
+	 * @return mixed
+	 */
+	private function without_secret( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		unset( $data['cdn_secret'] );
+		if ( isset( $data['res'] ) && is_array( $data['res'] ) ) {
+			unset( $data['res']['cdn_secret'] );
+		}
+
+		return $data;
 	}
 
 	/**
@@ -270,37 +282,6 @@ final class Optml_Api {
 		}
 		return true;
 	}
-
-	/**
-	 * Send a list of images to upload.
-	 *
-	 * @param array $images List of Images.
-	 * @return array
-	 */
-	public function call_onboard_api( $images = [] ) {
-		$settings     = new Optml_Settings();
-		$token_images = $settings->get( 'cache_buster_images' );
-
-		$body = [
-			'secret'       => Optml_Config::$secret,
-			'userKey'      => Optml_Config::$key,
-			'images'       => $images,
-			'cache_buster' => $token_images,
-		];
-		$body = wp_json_encode( $body );
-
-		$options = [
-			'body'        => $body,
-			'headers'     => [
-				'Content-Type' => 'application/json',
-			],
-			'timeout'     => 60,
-			'blocking'    => true,
-			'data_format' => 'body',
-		];
-		return wp_remote_post( $this->onboard_api_root, $options );
-	}
-
 
 	/**
 	 * Send a list of images with alt/title values to update.
