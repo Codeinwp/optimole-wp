@@ -72,31 +72,48 @@ class Test_Connection extends WP_UnitTestCase {
 	 *
 	 * @dataProvider connection_api_keys
 	 */
-	public function test_connection_keeps_its_api_key( string $route, string $sent, string $stored, int $updates ): void {
+	public function test_connection_keeps_its_api_key( string $route, string $sent, string $used, int $updates ): void {
 		( new Optml_Settings() )->update( 'api_key', 'first-key' );
-		$reply = static function () {
+		$authorization = '';
+		$reply         = static function ( $response, array $args ) use ( &$authorization ) {
+			$authorization = $args['headers']['Authorization'] ?? '';
+
 			return [ 'headers' => [], 'body' => '{"code":200,"data":{"cdn_key":"second","app_count":2}}', 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
+		};
+		$saves   = 0;
+		$count   = static function ( $value ) use ( &$saves ) {
+			++$saves;
+
+			return $value;
 		};
 		$request = new WP_REST_Request( 'POST', '/optml/v1/' . $route );
 		$request->set_param( 'api_key', $sent );
 		$request->set_param( 'application', 'second' );
-		$before = did_filter( 'optml_dont_trigger_settings_updated' );
 
-		add_filter( 'pre_http_request', $reply );
+		add_filter( 'pre_http_request', $reply, 10, 2 );
+		add_filter( 'optml_dont_trigger_settings_updated', $count );
 		( new Optml_Rest() )->$route( $request );
-		remove_filter( 'pre_http_request', $reply );
+		remove_filter( 'optml_dont_trigger_settings_updated', $count );
+		remove_filter( 'pre_http_request', $reply, 10 );
 
-		$this->assertSame( $stored, ( new Optml_Settings() )->get( 'api_key' ) );
-		$this->assertSame( $updates, did_filter( 'optml_dont_trigger_settings_updated' ) - $before );
+		$settings = new Optml_Settings();
+		$this->assertSame( 'Bearer ' . $used, $authorization );
+		$this->assertSame( $used, $settings->get( 'api_key' ) );
+		$this->assertSame( $updates, $saves );
+		if ( $route === 'select_application' ) {
+			$this->assertSame( 'second', $settings->get( 'service_data' )['cdn_key'] );
+		}
 	}
 
 	/**
-	 * @return array<string, array{string, string, string, int}> The route, the API key sent, the one stored afterwards and the number of settings updates.
+	 * @return array<string, array{string, string, string, int}> The route, the API key sent, the one used and stored, and the number of settings updates.
 	 */
 	public static function connection_api_keys(): array {
 		return [
 			'connect with another key' => [ 'connect', 'second-key', 'second-key', 1 ],
+			'connect with the stored key' => [ 'connect', 'first-key', 'first-key', 0 ],
 			'connect with an empty key' => [ 'connect', '', 'first-key', 0 ],
+			'connect with a key Optml_Api ignores' => [ 'connect', '0', 'first-key', 0 ],
 			'select with another key' => [ 'select_application', 'second-key', 'second-key', 2 ],
 			'select with the stored key' => [ 'select_application', 'first-key', 'first-key', 1 ],
 			'select with an empty key' => [ 'select_application', '', 'first-key', 1 ],

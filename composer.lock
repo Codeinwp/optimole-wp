@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/Codeinwp/optimole-php-sdk.git",
-                "reference": "561cd1b2a456309c63093c84cdebfd5785947f3e"
+                "reference": "46d1309af8002015432af7f6612ce0a82ed531cb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Codeinwp/optimole-php-sdk/zipball/561cd1b2a456309c63093c84cdebfd5785947f3e",
-                "reference": "561cd1b2a456309c63093c84cdebfd5785947f3e",
+                "url": "https://api.github.com/repos/Codeinwp/optimole-php-sdk/zipball/46d1309af8002015432af7f6612ce0a82ed531cb",
+                "reference": "46d1309af8002015432af7f6612ce0a82ed531cb",
                 "shasum": ""
             },
             "require": {
@@ -60,8 +60,8 @@
                 "issues": "https://github.com/Codeinwp/codeinwp/optimole-php-sdk/issues",
                 "source": "https://github.com/Codeinwp/optimole-php-sdk"
             },
-            "time": "2027-01-02T11:40:23+00:00",
-            "published-time": "2027-01-02T11:40:28+00:00"
+            "time": "2027-01-02T12:14:43+00:00",
+            "published-time": "2027-01-02T12:14:48+00:00"
         },
         {
             "name": "codeinwp/themeisle-sdk",
